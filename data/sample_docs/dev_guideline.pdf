@@ -1,0 +1,76 @@
+%PDF-1.4
+1 0 obj
+<</Type /Catalog /Pages 2 0 R>>
+endobj
+2 0 obj
+<</Type /Pages /Kids [3 0 R] /Count 1>>
+endobj
+3 0 obj
+<</Type /Page /MediaBox [0 0 612 792] /Contents 4 0 R /Resources <</Font <</F1 5 0 R>>>>>>
+endobj
+4 0 obj
+<</Length 1212>>
+stream
+BT
+/F1 9 Tf
+1 0 0 1 50 750 Tm
+(Software Development Guidelines) Tj
+1 0 0 1 50 737 Tm
+() Tj
+1 0 0 1 50 724 Tm
+(1. Branch Management) Tj
+1 0 0 1 50 711 Tm
+(   Use feature branches for all new development.) Tj
+1 0 0 1 50 698 Tm
+(   Branch naming: feature/TICKET-description) Tj
+1 0 0 1 50 685 Tm
+(   Merge to main only via PR \(Pull Request\).) Tj
+1 0 0 1 50 672 Tm
+() Tj
+1 0 0 1 50 659 Tm
+(2. PR \(Pull Request\) Process) Tj
+1 0 0 1 50 646 Tm
+(   All PRs require at least 2 reviewer approvals.) Tj
+1 0 0 1 50 633 Tm
+(   Include a description of changes and test plan.) Tj
+1 0 0 1 50 620 Tm
+(   Link to the relevant ticket in the PR body.) Tj
+1 0 0 1 50 607 Tm
+() Tj
+1 0 0 1 50 594 Tm
+(3. Deploy Process) Tj
+1 0 0 1 50 581 Tm
+(   All deployments go through the CI/CD pipeline.) Tj
+1 0 0 1 50 568 Tm
+(   No direct deploys to production without approval.) Tj
+1 0 0 1 50 555 Tm
+(   Rollback procedure: revert PR and redeploy.) Tj
+1 0 0 1 50 542 Tm
+() Tj
+1 0 0 1 50 529 Tm
+(4. Code Review Standards) Tj
+1 0 0 1 50 516 Tm
+(   Follow the established code review checklist.) Tj
+1 0 0 1 50 503 Tm
+(   Review within 1 business day of assignment.) Tj
+1 0 0 1 50 490 Tm
+(   Use inline comments for specific suggestions.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000056 00000 n 
+0000000111 00000 n 
+0000000217 00000 n 
+0000001479 00000 n 
+trailer
+<</Size 6 /Root 1 0 R>>
+startxref
+1547
+%%EOF

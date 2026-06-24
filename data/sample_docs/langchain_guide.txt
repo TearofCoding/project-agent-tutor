@@ -1,0 +1,169 @@
+LangChain & LangGraph 학습 가이드
+==================================
+
+## 1. LangChain 개요
+
+LangChain은 LLM(대형 언어 모델) 기반 애플리케이션을 구축하기 위한 Python 프레임워크입니다.
+
+핵심 구성 요소:
+- **ChatModel**: LLM과의 인터페이스 (ChatAnthropic, ChatOpenAI 등)
+- **Prompt**: LLM에 전달할 입력 형식
+- **Chain**: 프롬프트 + 모델 + 파서를 연결한 파이프라인
+- **Tool**: 에이전트가 호출할 수 있는 외부 함수
+
+```python
+from langchain_anthropic import ChatAnthropic
+from langchain_core.prompts import ChatPromptTemplate
+
+llm = ChatAnthropic(model="claude-sonnet-4-6")
+
+prompt = ChatPromptTemplate.from_messages([
+    ("system", "당신은 친절한 학습 튜터입니다."),
+    ("human", "{question}"),
+])
+
+chain = prompt | llm
+response = chain.invoke({"question": "파이썬 리스트란 무엇인가요?"})
+print(response.content)
+```
+
+## 2. LangGraph 개요
+
+LangGraph는 LangChain 위에서 동작하는 **상태 기반 에이전트 오케스트레이션** 프레임워크입니다.
+복잡한 멀티-스텝 에이전트를 방향성 그래프(DAG + 사이클)로 표현합니다.
+
+### 핵심 개념
+
+**State**: 그래프 전체에서 공유되는 데이터 컨테이너.
+
+```python
+from typing import TypedDict, Annotated
+import operator
+
+class AgentState(TypedDict):
+    query: str
+    messages: Annotated[list, operator.add]  # 누적 Reducer
+    answer: str
+```
+
+**Node**: State를 받아 State의 일부를 반환하는 함수.
+반환된 dict만 State에 병합되고, 반환하지 않은 필드는 유지됩니다.
+
+```python
+def plan_node(state: AgentState) -> dict:
+    # state 전체를 받지만, 필요한 필드만 반환
+    sub_questions = generate_sub_questions(state["query"])
+    return {"sub_queries": sub_questions}   # query는 그대로 유지됨
+```
+
+**Edge**: 노드 간 연결.
+
+```python
+from langgraph.graph import StateGraph, END
+
+builder = StateGraph(AgentState)
+builder.add_node("plan", plan_node)
+builder.add_node("answer", answer_node)
+
+# 고정 엣지
+builder.add_edge("plan", "answer")
+builder.add_edge("answer", END)
+
+# 조건부 엣지 (동적 라우팅)
+builder.add_conditional_edges(
+    "answer",
+    lambda state: "retry" if state["score"] < 0.7 else "end",
+    {"retry": "plan", "end": END}
+)
+
+builder.set_entry_point("plan")
+graph = builder.compile()
+```
+
+## 3. Reducer 패턴
+
+Reducer는 노드가 State 필드를 어떻게 업데이트할지 결정합니다.
+
+```python
+from typing import Annotated
+import operator
+
+class State(TypedDict):
+    # last-write-wins (기본): 새 값이 덮어씀
+    answer: str
+
+    # operator.add: 리스트를 누적 (메시지 히스토리에 사용)
+    messages: Annotated[list, operator.add]
+
+    # 커스텀 Reducer: 더 높은 점수만 유지
+    score: Annotated[float, lambda cur, new: max(cur or 0, new or 0)]
+```
+
+## 4. Checkpointing (멀티턴 대화)
+
+MemorySaver를 사용하면 thread_id별로 대화 상태를 유지합니다.
+
+```python
+from langgraph.checkpoint.memory import MemorySaver
+
+memory = MemorySaver()
+graph = builder.compile(checkpointer=memory)
+
+config = {"configurable": {"thread_id": "user_123"}}
+
+# 1번째 질문
+graph.invoke({"query": "Python 리스트란?"}, config=config)
+
+# 2번째 질문 — 이전 대화 맥락 유지
+graph.invoke({"query": "그러면 튜플은?"}, config=config)
+```
+
+## 5. Human-in-the-loop
+
+```python
+# answer 노드 직전에 실행 중단
+graph = builder.compile(
+    checkpointer=memory,
+    interrupt_before=["answer"]
+)
+
+# 그래프 실행 → answer 직전에 멈춤
+graph.invoke(state, config=config)
+
+# 사람이 검토 후 재개
+graph.invoke(None, config=config)
+```
+
+## 6. MCP (Model Context Protocol)
+
+MCP는 LLM 에이전트와 외부 도구 사이의 표준 통신 인터페이스입니다.
+
+```python
+# 도구 정의 (서버 측)
+def list_tools():
+    return [
+        {
+            "name": "search_docs",
+            "description": "문서를 검색합니다.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"query": {"type": "string"}},
+                "required": ["query"]
+            }
+        }
+    ]
+
+# 도구 호출 (클라이언트 측)
+client = InProcessMCPClient(server)
+results = client.call_tool("search_docs", {"query": "Python 클래스"})
+```
+
+## 핵심 요약
+
+| 개념 | 역할 | 비유 |
+|------|------|------|
+| State | 전체 공유 데이터 | 칠판 |
+| Node | 상태를 변환하는 함수 | 단계별 작업자 |
+| Edge | 노드 간 흐름 | 화살표 |
+| Reducer | 필드 병합 방식 | 합산 규칙 |
+| Checkpointer | 상태 영속화 | 저장 버튼 |

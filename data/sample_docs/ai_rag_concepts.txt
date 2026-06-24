@@ -1,0 +1,147 @@
+RAG & AI 핵심 개념 학습 가이드
+================================
+
+## 1. RAG (Retrieval-Augmented Generation)
+
+RAG는 LLM의 답변 품질을 높이기 위해 외부 문서를 검색해 컨텍스트로 제공하는 패턴입니다.
+
+### RAG의 필요성
+- LLM은 학습 데이터 이후의 정보를 모른다 (지식 단절)
+- 기업 내부 문서, 최신 정보는 LLM에 없다
+- RAG로 관련 문서를 검색해 프롬프트에 포함시키면 정확도 향상
+
+### RAG 파이프라인
+
+```
+문서 준비 단계:
+  원본 문서 → 청킹(Chunking) → 임베딩(Embedding) → 벡터 DB 저장
+
+쿼리 처리 단계:
+  사용자 질문 → 임베딩 → 벡터 DB 검색 → 관련 청크 추출
+             → 프롬프트에 포함 → LLM → 최종 답변
+```
+
+## 2. 청킹 (Chunking)
+
+청킹은 긴 문서를 검색 가능한 작은 단위로 분할하는 과정입니다.
+
+### 청킹 전략 비교
+
+| 전략 | 방법 | 장점 | 단점 |
+|------|------|------|------|
+| 고정 크기 | 글자 수로 단순 분할 | 구현 단순 | 문장 중간 잘림 |
+| 재귀적 | 문단→문장→단어 순 시도 | 자연스러운 경계 | 청크 크기 불균일 |
+| 의미 단위 | 주제별 분할 | 높은 품질 | 구현 복잡 |
+
+### 청크 크기 결정 기준
+- **작은 청크 (128~256자)**: 정밀한 검색, 단편적 정보에 적합
+- **중간 청크 (512~1024자)**: 범용적, 가장 많이 사용
+- **큰 청크 (1024자+)**: 문맥 보존 중요할 때, 검색 정확도 낮아질 수 있음
+
+```python
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+splitter = RecursiveCharacterTextSplitter(
+    chunk_size=512,
+    chunk_overlap=50,         # 청크 간 50자 겹침으로 문맥 연결
+    separators=["\n\n", "\n", ".", " ", ""]
+)
+chunks = splitter.split_text(document_text)
+```
+
+## 3. 임베딩 (Embedding)
+
+임베딩은 텍스트를 고차원 벡터로 변환하는 과정입니다. 의미가 비슷한 텍스트는 벡터 공간에서 가까이 위치합니다.
+
+```python
+from langchain_huggingface import HuggingFaceEmbeddings
+
+embedder = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+
+# 텍스트 → 384차원 벡터
+vector = embedder.embed_query("Python 리스트란?")
+print(len(vector))  # 384
+```
+
+### 임베딩 모델 선택
+- **all-MiniLM-L6-v2**: 빠르고 가벼움 (384차원), 영어 강세
+- **snunlp/KR-ELECTRA**: 한국어 특화
+- **voyage-3** (Anthropic): 고품질, API 호출 필요
+
+## 4. 벡터 DB (Vector Database)
+
+벡터 DB는 임베딩 벡터를 저장하고 유사도 검색(ANN)을 제공합니다.
+
+### 코사인 유사도
+두 벡터 사이의 각도로 유사도를 측정합니다. 값이 1에 가까울수록 유사.
+
+```python
+from langchain_chroma import Chroma
+
+vectorstore = Chroma.from_documents(
+    documents=chunks,
+    embedding=embedder,
+    persist_directory="./chroma_db",       # 로컬 디스크 영속
+    collection_metadata={"hnsw:space": "cosine"}
+)
+
+results = vectorstore.similarity_search("Python 함수란?", k=5)
+```
+
+### 주요 벡터 DB 비교
+
+| DB | 특징 | 용도 |
+|----|------|------|
+| Chroma | 순수 Python, 로컬 영속 | 개발/소규모 |
+| FAISS | 메타 제작, 초고속 | 대용량 배치 |
+| Pinecone | 완전 관리형 클라우드 | 프로덕션 SaaS |
+| Weaviate | 멀티모달 지원 | 엔터프라이즈 |
+
+## 5. BM25 (Sparse 검색)
+
+BM25는 TF-IDF를 개선한 키워드 기반 검색 알고리즘입니다. 정확한 단어 일치에 강합니다.
+
+```python
+from rank_bm25 import BM25Okapi
+
+corpus = [doc.split() for doc in documents]
+bm25 = BM25Okapi(corpus)
+
+query_tokens = "Python 리스트".split()
+scores = bm25.get_scores(query_tokens)
+```
+
+### Dense vs Sparse 비교
+
+| 방식 | 알고리즘 | 강점 | 약점 |
+|------|----------|------|------|
+| Dense (벡터) | 코사인 유사도 | 의미 이해, 동의어 | 정확한 코드/숫자 검색 취약 |
+| Sparse (BM25) | 키워드 매칭 | 정확한 용어 검색 | 의미 변형 이해 못함 |
+
+## 6. RRF (Reciprocal Rank Fusion)
+
+Dense와 Sparse 검색 결과를 통합하는 앙상블 방법입니다.
+
+```
+RRF 점수 = Σ ( weight / (k + rank) )
+  k = 60 (상수, 상위 랭크 과대평가 방지)
+  rank = 각 방식에서의 순위
+```
+
+```python
+def rrf_score(dense_rank: int, sparse_rank: int,
+              dense_w: float = 0.7, sparse_w: float = 0.3,
+              k: int = 60) -> float:
+    return (dense_w / (k + dense_rank)) + (sparse_w / (k + sparse_rank))
+```
+
+Dense와 Sparse 결과를 RRF로 합산하면 두 방식의 장점을 모두 활용할 수 있습니다.
+
+## 핵심 요약
+
+```
+RAG 성능을 높이는 3가지 레버:
+  1. 청킹 전략 — 자연스러운 경계에서 분할, 적절한 크기
+  2. 임베딩 모델 — 도메인(언어)에 맞는 모델 선택
+  3. 검색 방식 — 하이브리드(Dense + BM25 + RRF)로 두 방식 장점 결합
+```

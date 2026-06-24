@@ -1,0 +1,62 @@
+[
+  {
+    "timestamp": "2026-06-18T17:48:46",
+    "cycle": 1,
+    "query": "우리 회사 연차 일수와 신청 방법이 어떻게 되나요?",
+    "score_before": 0.7,
+    "score_after": null,
+    "operation": null,
+    "edit_reason": "점수 통과, 편집 불필요",
+    "accepted": false,
+    "delta": 0.0,
+    "doc_version": 0
+  },
+  {
+    "timestamp": "2026-06-18T17:48:46",
+    "cycle": 2,
+    "query": "신규 입사자 첫날 해야 할 일들을 알려주세요.",
+    "score_before": 0.7,
+    "score_after": null,
+    "operation": null,
+    "edit_reason": "점수 통과, 편집 불필요",
+    "accepted": false,
+    "delta": 0.0,
+    "doc_version": 0
+  },
+  {
+    "timestamp": "2026-06-18T17:48:46",
+    "cycle": 3,
+    "query": "PR 코드 리뷰 기준과 머지 조건이 뭔가요?",
+    "score_before": 0.7,
+    "score_after": null,
+    "operation": null,
+    "edit_reason": "점수 통과, 편집 불필요",
+    "accepted": false,
+    "delta": 0.0,
+    "doc_version": 0
+  },
+  {
+    "timestamp": "2026-06-18T17:48:46",
+    "cycle": 4,
+    "query": "Q2 OKR 현황과 지연 항목을 요약해주세요.",
+    "score_before": 0.7,
+    "score_after": null,
+    "operation": null,
+    "edit_reason": "점수 통과, 편집 불필요",
+    "accepted": false,
+    "delta": 0.0,
+    "doc_version": 0
+  },
+  {
+    "timestamp": "2026-06-18T17:48:46",
+    "cycle": 5,
+    "query": "재택근무는 주 몇 회 가능하고 체크인은 어떻게 하나요?",
+    "score_before": 0.7,
+    "score_after": null,
+    "operation": null,
+    "edit_reason": "점수 통과, 편집 불필요",
+    "accepted": false,
+    "delta": 0.0,
+    "doc_version": 0
+  }
+]
